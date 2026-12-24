@@ -1,10 +1,86 @@
-USE Brichko_IST05_test;
-SET NAMES utf8mb4;
+USE Brichko_Team_IST05;
+
+-- З1
+SELECT 
+    CONCAT(Klient.Familia, ' ', Klient.Imia, ' ', Klient.Otchestvo) AS "ФИО Пациента",
+    Med_Karta.Nomer_Med_Karti AS "Мед. карта",
+    CONCAT(Sotrudnik.Familia, ' ', Sotrudnik.Imia, ' ', Sotrudnik.Otchestvo) AS "ФИО Сотрудника",
+    Istoria_Obrasheni.Data_Obrashenia AS "Дата обращения",
+    Istoria_Obrasheni.Zakluchenie_Vracha AS "Заключение"
+FROM Brichko_Team_IST05.Istoria_Obrasheni
+JOIN Brichko_Team_IST05.Med_Karta ON Istoria_Obrasheni.Med_Karta_idMed_Karta = Med_Karta.idMed_Karta
+JOIN Brichko_Team_IST05.Sotrudnik ON Istoria_Obrasheni.Sotrudnik_idSotrudnik = Sotrudnik.idSotrudnik
+JOIN Brichko_Team_IST05.Klient ON Med_Karta.Klient_idKlient = Klient.idKlient;
+
+
+-- З2
+SELECT 
+    CONCAT(Sotrudnik.Familia, ' ', Sotrudnik.Imia, ' ', Sotrudnik.Otchestvo) AS "ФИО Врача",
+    Dolzhnost.Nazvanie_Dolzhnosti AS "Должность",
+    COUNT(DISTINCT Istoria_Obrasheni.idIstoria_Obrasheni) AS "Кол-во приемов",
+    SUM(Price_List.Cena) AS "Выручка врача",
+    
+    (SELECT SUM(Price_List.Cena) 
+     FROM Brichko_Team_IST05.Price_List_has_Istoria_Obrasheni 
+     JOIN Brichko_Team_IST05.Price_List ON Price_List_has_Istoria_Obrasheni.Price_List_idPrice_List = Price_List.idPrice_List) AS "Общая выручка клиники",
+     
+    ROUND((SUM(Price_List.Cena) / (SELECT SUM(Price_List.Cena) FROM Brichko_Team_IST05.Price_List_has_Istoria_Obrasheni JOIN Brichko_Team_IST05.Price_List ON Price_List_has_Istoria_Obrasheni.Price_List_idPrice_List = Price_List.idPrice_List)) * 100, 2) AS "Доля в выручке, %",
+    
+    DENSE_RANK() OVER (ORDER BY SUM(Price_List.Cena) DESC) AS "Место в рейтинге",
+    
+    CASE 
+        WHEN SUM(Price_List.Cena) >= 7000 THEN 'Топ-специалист'
+        WHEN SUM(Price_List.Cena) >= 4000 THEN 'Стабильный доход'
+        ELSE 'Низкая выручка'
+    END AS "Категория врача"
+FROM Brichko_Team_IST05.Sotrudnik
+JOIN Brichko_Team_IST05.Dolzhnost ON Sotrudnik.Dolzhnost_idDolzhnost = Dolzhnost.idDolzhnost
+LEFT JOIN Brichko_Team_IST05.Istoria_Obrasheni ON Istoria_Obrasheni.Sotrudnik_idSotrudnik = Sotrudnik.idSotrudnik
+LEFT JOIN Brichko_Team_IST05.Price_List_has_Istoria_Obrasheni ON Istoria_Obrasheni.idIstoria_Obrasheni = Price_List_has_Istoria_Obrasheni.Istoria_Obrasheni_idIstoria_Obrasheni
+LEFT JOIN Brichko_Team_IST05.Price_List ON Price_List_has_Istoria_Obrasheni.Price_List_idPrice_List = Price_List.idPrice_List
+GROUP BY Sotrudnik.idSotrudnik, Sotrudnik.Familia, Sotrudnik.Imia, Sotrudnik.Otchestvo, Dolzhnost.Nazvanie_Dolzhnosti
+ORDER BY SUM(Price_List.Cena) DESC, COUNT(DISTINCT Istoria_Obrasheni.idIstoria_Obrasheni) DESC;
+
+
+-- З3
+SELECT 
+    CONCAT(Klient.Familia, ' ', Klient.Imia, ' ', Klient.Otchestvo) AS "ФИО Пациента",
+    Klient.Data_Rojdenia AS "Дата рождения",
+    GROUP_CONCAT(Allergii.Nazvania_Allergii SEPARATOR ', ') AS "Список аллергий",
+    COUNT(Allergii_has_Med_Karta.Allergii_idAllergii) AS "Кол-во аллергий",
+    
+    (SELECT SUM(Price_List.Cena) 
+     FROM Brichko_Team_IST05.Istoria_Obrasheni
+     JOIN Brichko_Team_IST05.Med_Karta ON Istoria_Obrasheni.Med_Karta_idMed_Karta = Med_Karta.idMed_Karta
+     JOIN Brichko_Team_IST05.Price_List_has_Istoria_Obrasheni ON Istoria_Obrasheni.idIstoria_Obrasheni = Price_List_has_Istoria_Obrasheni.Istoria_Obrasheni_idIstoria_Obrasheni
+     JOIN Brichko_Team_IST05.Price_List ON Price_List_has_Istoria_Obrasheni.Price_List_idPrice_List = Price_List.idPrice_List
+     WHERE Med_Karta.Klient_idKlient = Klient.idKlient) AS "Общие траты на услуги (руб.)",
+     
+    CONCAT(Strana.Nazvanie_Strani, ', ', Region.Nazvanie_Regiona, ', ', Gorod.Nazvanie_Goroda, ', ул. ', Ulitsa.Nazvanie_Ulitsi, ', д. ', Dom.Nomer_Doma, ', кв. ', Kvartira.Nomer_Kvartiri) AS "Полный адрес проживания"
+ 
+FROM Brichko_Team_IST05.Klient
+JOIN Brichko_Team_IST05.Med_Karta ON Klient.idKlient = Med_Karta.Klient_idKlient
+JOIN Brichko_Team_IST05.Allergii_has_Med_Karta ON Med_Karta.idMed_Karta = Allergii_has_Med_Karta.Med_Karta_idMed_Karta
+JOIN Brichko_Team_IST05.Allergii ON Allergii_has_Med_Karta.Allergii_idAllergii = Allergii.idAllergii
+ 
+JOIN Brichko_Team_IST05.Kvartira ON Klient.Kvartira_idKvartira = Kvartira.idKvartira
+JOIN Brichko_Team_IST05.Dom ON Kvartira.Dom_idDom = Dom.idDom
+JOIN Brichko_Team_IST05.Ulitsa ON Dom.Ulitsa_idUlitsa = Ulitsa.idUlitsa
+JOIN Brichko_Team_IST05.Gorod ON Ulitsa.Gorod_idGorod = Gorod.idGorod
+JOIN Brichko_Team_IST05.Region ON Gorod.Region_idRegion = Region.idRegion
+JOIN Brichko_Team_IST05.Strana ON Region.Strana_idStrana = Strana.idStrana
+ 
+GROUP BY Klient.idKlient, Klient.Familia, Klient.Imia, Klient.Otchestvo, Klient.Data_Rojdenia,
+         Strana.Nazvanie_Strani, Region.Nazvanie_Regiona, Gorod.Nazvanie_Goroda, Ulitsa.Nazvanie_Ulitsi, Dom.Nomer_Doma, Kvartira.Nomer_Kvartiri
+ 
+HAVING COUNT(Allergii_has_Med_Karta.Allergii_idAllergii) >= 2
+ 
+ORDER BY COUNT(Allergii_has_Med_Karta.Allergii_idAllergii) DESC;
 
 DELIMITER $$
 
 -- Поиск клиента
-CREATE PROCEDURE `Poisk_Klientov`(
+CREATE PROCEDURE IF NOT EXISTS Brichko_Team_IST05.`Poisk_Klientov`(
     IN p_Familia VARCHAR(50),
     IN p_Pol TINYINT,
     OUT p_Kolichestvo INT
@@ -46,7 +122,7 @@ BEGIN
 END$$
 
 -- Регистрация обращения
-CREATE PROCEDURE `Registracia_Obrashenia`(
+CREATE PROCEDURE IF NOT EXISTS Brichko_Team_IST05.`Registracia_Obrashenia`(
     IN p_idMed_Karta INT,
     IN p_idSotrudnik INT,
     IN p_idKabineti INT,
@@ -197,7 +273,7 @@ BEGIN
 END$$
 
 -- Расчёт и проведение периода
-CREATE PROCEDURE `Zakrytie_Perioda`(
+CREATE PROCEDURE IF NOT EXISTS Brichko_Team_IST05.`Zakrytie_Perioda`(
     IN p_Data_Nachala DATE,
     IN p_Data_Okonchania DATE,
     IN p_idSotrudnik INT,
@@ -572,7 +648,7 @@ BEGIN
 END$$
 
 -- Приёмка инвентаря
-CREATE TRIGGER `trg_Inventar_BeforeInsert`
+CREATE TRIGGER IF NOT EXISTS Brichko_Team_IST05.`trg_Inventar_BeforeInsert`
 BEFORE INSERT ON `Inventar`
 FOR EACH ROW
 BEGIN
@@ -627,7 +703,7 @@ BEGIN
 END$$
 
 -- Контроль списания
-CREATE TRIGGER `trg_Inventar_BeforeUpdate`
+CREATE TRIGGER IF NOT EXISTS Brichko_Team_IST05.`trg_Inventar_BeforeUpdate`
 BEFORE UPDATE ON `Inventar`
 FOR EACH ROW
 BEGIN
@@ -682,7 +758,7 @@ BEGIN
 END$$
 
 -- Пересчёт суммы обращения
-CREATE TRIGGER `trg_Istoria_Obrasheni_BeforeUpdate`
+CREATE TRIGGER IF NOT EXISTS Brichko_Team_IST05.`trg_Istoria_Obrasheni_BeforeUpdate`
 BEFORE UPDATE ON `Istoria_Obrasheni`
 FOR EACH ROW
 BEGIN
@@ -712,79 +788,3 @@ BEGIN
     SET NEW.`Summa_Obrashenia` = v_Itogo;
 END$$
 DELIMITER ;
--- З1: история обращений. З2: рейтинг до скидок. З3: две и более аллергии.
-SELECT 
-    CONCAT(Klient.Familia, ' ', Klient.Imia, ' ', Klient.Otchestvo) AS "ФИО Пациента",
-    Med_Karta.Nomer_Med_Karti AS "Мед. карта",
-    CONCAT(Sotrudnik.Familia, ' ', Sotrudnik.Imia, ' ', Sotrudnik.Otchestvo) AS "ФИО Сотрудника",
-    Istoria_Obrasheni.Data_Obrashenia AS "Дата обращения",
-    Istoria_Obrasheni.Zakluchenie_Vracha AS "Заключение"
-FROM Istoria_Obrasheni
-JOIN Med_Karta ON Istoria_Obrasheni.Med_Karta_idMed_Karta = Med_Karta.idMed_Karta
-JOIN Sotrudnik ON Istoria_Obrasheni.Sotrudnik_idSotrudnik = Sotrudnik.idSotrudnik
-JOIN Klient ON Med_Karta.Klient_idKlient = Klient.idKlient;
-
-
--- Задание 2
-SELECT 
-    CONCAT(Sotrudnik.Familia, ' ', Sotrudnik.Imia, ' ', Sotrudnik.Otchestvo) AS "ФИО Врача",
-    Dolzhnost.Nazvanie_Dolzhnosti AS "Должность",
-    COUNT(DISTINCT Istoria_Obrasheni.idIstoria_Obrasheni) AS "Кол-во приемов",
-    SUM(Price_List.Cena) AS "Выручка врача",
-    
-    (SELECT SUM(Price_List.Cena) 
-     FROM Price_List_has_Istoria_Obrasheni 
-     JOIN Price_List ON Price_List_has_Istoria_Obrasheni.Price_List_idPrice_List = Price_List.idPrice_List) AS "Общая выручка клиники",
-     
-    ROUND((SUM(Price_List.Cena) / (SELECT SUM(Price_List.Cena) FROM Price_List_has_Istoria_Obrasheni JOIN Price_List ON Price_List_has_Istoria_Obrasheni.Price_List_idPrice_List = Price_List.idPrice_List)) * 100, 2) AS "Доля в выручке, %",
-    
-    DENSE_RANK() OVER (ORDER BY SUM(Price_List.Cena) DESC) AS "Место в рейтинге",
-    
-    CASE 
-        WHEN SUM(Price_List.Cena) >= 7000 THEN 'Топ-специалист'
-        WHEN SUM(Price_List.Cena) >= 4000 THEN 'Стабильный доход'
-        ELSE 'Низкая выручка'
-    END AS "Категория врача"
-FROM Sotrudnik
-JOIN Dolzhnost ON Sotrudnik.Dolzhnost_idDolzhnost = Dolzhnost.idDolzhnost
-LEFT JOIN Istoria_Obrasheni ON Istoria_Obrasheni.Sotrudnik_idSotrudnik = Sotrudnik.idSotrudnik
-LEFT JOIN Price_List_has_Istoria_Obrasheni ON Istoria_Obrasheni.idIstoria_Obrasheni = Price_List_has_Istoria_Obrasheni.Istoria_Obrasheni_idIstoria_Obrasheni
-LEFT JOIN Price_List ON Price_List_has_Istoria_Obrasheni.Price_List_idPrice_List = Price_List.idPrice_List
-GROUP BY Sotrudnik.idSotrudnik, Sotrudnik.Familia, Sotrudnik.Imia, Sotrudnik.Otchestvo, Dolzhnost.Nazvanie_Dolzhnosti
-ORDER BY SUM(Price_List.Cena) DESC, COUNT(DISTINCT Istoria_Obrasheni.idIstoria_Obrasheni) DESC;
-
-
--- Задание3
-SELECT 
-    CONCAT(Klient.Familia, ' ', Klient.Imia, ' ', Klient.Otchestvo) AS "ФИО Пациента",
-    Klient.Data_Rojdenia AS "Дата рождения",
-    GROUP_CONCAT(Allergii.Nazvania_Allergii SEPARATOR ', ') AS "Список аллергий",
-    COUNT(Allergii_has_Med_Karta.Allergii_idAllergii) AS "Кол-во аллергий",
-    
-    (SELECT SUM(Price_List.Cena) 
-     FROM Istoria_Obrasheni
-     JOIN Med_Karta ON Istoria_Obrasheni.Med_Karta_idMed_Karta = Med_Karta.idMed_Karta
-     JOIN Price_List_has_Istoria_Obrasheni ON Istoria_Obrasheni.idIstoria_Obrasheni = Price_List_has_Istoria_Obrasheni.Istoria_Obrasheni_idIstoria_Obrasheni
-     JOIN Price_List ON Price_List_has_Istoria_Obrasheni.Price_List_idPrice_List = Price_List.idPrice_List
-     WHERE Med_Karta.Klient_idKlient = Klient.idKlient) AS "Общие траты на услуги (руб.)",
-     
-    CONCAT(Strana.Nazvanie_Strani, ', ', Region.Nazvanie_Regiona, ', ', Gorod.Nazvanie_Goroda, ', ул. ', Ulitsa.Nazvanie_Ulitsi, ', д. ', Dom.Nomer_Doma, ', кв. ', Kvartira.Nomer_Kvartiri) AS "Полный адрес проживания"
- 
-FROM Klient
-JOIN Med_Karta ON Klient.idKlient = Med_Karta.Klient_idKlient
-JOIN Allergii_has_Med_Karta ON Med_Karta.idMed_Karta = Allergii_has_Med_Karta.Med_Karta_idMed_Karta
-JOIN Allergii ON Allergii_has_Med_Karta.Allergii_idAllergii = Allergii.idAllergii
- 
-JOIN Kvartira ON Klient.Kvartira_idKvartira = Kvartira.idKvartira
-JOIN Dom ON Kvartira.Dom_idDom = Dom.idDom
-JOIN Ulitsa ON Dom.Ulitsa_idUlitsa = Ulitsa.idUlitsa
-JOIN Gorod ON Ulitsa.Gorod_idGorod = Gorod.idGorod
-JOIN Region ON Gorod.Region_idRegion = Region.idRegion
-JOIN Strana ON Region.Strana_idStrana = Strana.idStrana
- 
-GROUP BY Klient.idKlient, Klient.Familia, Klient.Imia, Klient.Otchestvo, Klient.Data_Rojdenia,
-         Strana.Nazvanie_Strani, Region.Nazvanie_Regiona, Gorod.Nazvanie_Goroda, Ulitsa.Nazvanie_Ulitsi, Dom.Nomer_Doma, Kvartira.Nomer_Kvartiri
- 
-HAVING COUNT(Allergii_has_Med_Karta.Allergii_idAllergii) >= 2
- 
-ORDER BY COUNT(Allergii_has_Med_Karta.Allergii_idAllergii) DESC;
