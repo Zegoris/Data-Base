@@ -1,6 +1,7 @@
+-- Запускать по одному блоку. После ошибки внутри транзакции выполнить ROLLBACK.
 USE Brichko_Team_IST05;
 
--- З1 (+)
+-- З1 (+)  2 обращения
 SELECT
         CONCAT(Klient.Familia, ' ', Klient.Imia, ' ', Klient.Otchestvo) AS "ФИО Пациента",
         Med_Karta.Nomer_Med_Karti AS "Мед. карта",
@@ -13,7 +14,7 @@ SELECT
     JOIN Brichko_Team_IST05.Klient ON Med_Karta.Klient_idKlient = Klient.idKlient
     WHERE Med_Karta.Nomer_Med_Karti = 'МК-2026-01';
 
--- З1 (-)
+-- З1 (-)  нет строк
 SELECT
         CONCAT(Klient.Familia, ' ', Klient.Imia, ' ', Klient.Otchestvo) AS "ФИО Пациента",
         Med_Karta.Nomer_Med_Karti AS "Мед. карта",
@@ -26,7 +27,7 @@ SELECT
     JOIN Brichko_Team_IST05.Klient ON Med_Karta.Klient_idKlient = Klient.idKlient
     WHERE Med_Karta.Nomer_Med_Karti = 'МК-2026-99';
 
--- З2 (+)
+-- З2 (+)  лидер рейтинга
 SELECT *
     FROM (
         SELECT
@@ -58,7 +59,7 @@ SELECT *
     ) AS Reiting
     WHERE Reiting.`Место в рейтинге` = 1;
 
--- З2 (-)
+-- З2 (-)  нет строк
 SELECT *
     FROM (
         SELECT
@@ -90,7 +91,7 @@ SELECT *
     ) AS Reiting
     WHERE Reiting.`Место в рейтинге` = 99;
 
--- З3 (+)
+-- З3 (+)  1 пациент
 SELECT
         CONCAT(Klient.Familia, ' ', Klient.Imia, ' ', Klient.Otchestvo) AS "ФИО Пациента",
         Klient.Data_Rojdenia AS "Дата рождения",
@@ -126,7 +127,7 @@ SELECT
 
     ORDER BY COUNT(Allergii_has_Med_Karta.Allergii_idAllergii) DESC;
 
--- З3 (-)
+-- З3 (-)  нет строк
 SELECT
         CONCAT(Klient.Familia, ' ', Klient.Imia, ' ', Klient.Otchestvo) AS "ФИО Пациента",
         Klient.Data_Rojdenia AS "Дата рождения",
@@ -162,27 +163,27 @@ SELECT
 
     ORDER BY COUNT(Allergii_has_Med_Karta.Allergii_idAllergii) DESC;
 
--- П1 (+)
+-- П1 (+)  1 пациент
 CALL Brichko_Team_IST05.Poisk_Klientov('Бричко', NULL, @Kolichestvo);
 
--- П1 (-)
+-- П1 (-)  недопустимый пол
 CALL Brichko_Team_IST05.Poisk_Klientov('Бричко', 2, @Kolichestvo);
 
--- П2 (+)
-CALL Brichko_Team_IST05.Registracia_Obrashenia(1, 1, 1, '2026-04-01', 'Болит зуб', 'Проведён осмотр', 4, @Nomer, @Cena, @Kolichestvo);
+-- П2 (+)  новое обращение, 1500 руб. Запускать один раз
+CALL Brichko_Team_IST05.Registracia_Obrashenia(1, 1, 1, '2026-04-02', 'Болит зуб', 'Проведён осмотр', 4, @Nomer, @Cena, @Kolichestvo);
 
--- П2 (-)
+-- П2 (-)  будущая дата
 CALL Brichko_Team_IST05.Registracia_Obrashenia(1, 1, 1, CURDATE() + INTERVAL 1 DAY, 'Болит зуб', 'Проведён осмотр', 4, @Nomer, @Cena, @Kolichestvo);
 
--- П3 (+)
+-- П3 (+)  расчёт без проведения, 25470 руб. к оплате
 CALL Brichko_Team_IST05.Zakrytie_Perioda('2026-03-01', '2026-03-31', NULL, NULL, NULL, 'RASCET', @Obrashenia, @Stroki, @Summa, @Skidka, @KOplate, @Oshibki);
 
--- П3 (-)
+-- П3 (-)  неверный порядок дат
 CALL Brichko_Team_IST05.Zakrytie_Perioda('2026-03-31', '2026-03-01', NULL, NULL, NULL, 'RASCET', @Obrashenia, @Stroki, @Summa, @Skidka, @KOplate, @Oshibki);
 
 
 
--- Т1 (+)
+-- Т1 (+)  25000 руб.
 START TRANSACTION;
 INSERT INTO Brichko_Team_IST05.Inventar
     (Stoimost_Inventaria, Data_Priobritenia, Sotrudnik_idSotrudnik, Nomenklatura_idNomenklatura)
@@ -191,14 +192,14 @@ SELECT idInventar, Stoimost_Inventaria, Data_Priobritenia
 FROM Brichko_Team_IST05.Inventar WHERE idInventar = LAST_INSERT_ID();
 ROLLBACK;
 
--- Т1 (-)
+-- Т1 (-)  услуга вместо инвентаря
 START TRANSACTION;
 INSERT INTO Brichko_Team_IST05.Inventar
     (Stoimost_Inventaria, Data_Priobritenia, Sotrudnik_idSotrudnik, Nomenklatura_idNomenklatura)
 VALUES (0, '2026-03-01', 1, 2);
 ROLLBACK;
 
--- Т2 (+)
+-- Т2 (+)  списание 02.03.2026
 START TRANSACTION;
 SELECT idInventar, Data_Priobritenia, Data_Spisania, Stoimost_Inventaria
 FROM Brichko_Team_IST05.Inventar WHERE idInventar = 10;
@@ -209,14 +210,14 @@ SELECT idInventar, Data_Priobritenia, Data_Spisania, Stoimost_Inventaria
 FROM Brichko_Team_IST05.Inventar WHERE idInventar = 10;
 ROLLBACK;
 
--- Т2 (-)
+-- Т2 (-)  списание раньше покупки
 START TRANSACTION;
 UPDATE Brichko_Team_IST05.Inventar
 SET Data_Priobritenia = '2026-03-01', Data_Spisania = '2026-02-28'
 WHERE idInventar = 10;
 ROLLBACK;
 
--- Т3 (+)
+-- Т3 (+)  4000 руб.
 START TRANSACTION;
 SELECT idIstoria_Obrasheni, Data_Obrashenia, Summa_Obrashenia
 FROM Brichko_Team_IST05.Istoria_Obrasheni WHERE idIstoria_Obrasheni = 1;
@@ -227,7 +228,7 @@ SELECT idIstoria_Obrasheni, Data_Obrashenia, Summa_Obrashenia
 FROM Brichko_Team_IST05.Istoria_Obrasheni WHERE idIstoria_Obrasheni = 1;
 ROLLBACK;
 
--- Т3 (-)
+-- Т3 (-)  тариф ещё не действует
 START TRANSACTION;
 UPDATE Brichko_Team_IST05.Istoria_Obrasheni
 SET Data_Obrashenia = '2026-01-09'
